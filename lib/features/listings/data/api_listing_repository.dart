@@ -19,24 +19,20 @@ class ApiListingRepository implements ListingRepository {
   final ApiClient _client;
   final Catalog _catalog;
 
-  /// Tamaño de página y tope de páginas del listado público: hasta 120 publicaciones.
-  /// Antes solo se leía la primera página (20) y el resto nunca aparecía en la app.
-  static const _pageSize = 40;
+  /// Lite: páginas de 30 y hasta 3 (90 publicaciones). La API Lite pagina sin COUNT (no manda
+  /// `last_page`), así que las 3 páginas se piden EN PARALELO sin esperar a saber cuántas hay: las que
+  /// sobran regresan vacías y casi no cuestan.
+  static const _pageSize = 30;
   static const _maxPages = 3;
 
-  /// Pide la primera página (así se sabe cuántas hay) y las demás EN PARALELO, no una tras otra.
   Future<List<Listing>> _fetchListings({Map<String, dynamic> query = const {}}) async {
     final base = {...query, 'per_page': _pageSize};
-    final first = await _client.get('/listings', query: {...base, 'page': 1}) as Map<String, dynamic>;
-    final lastPage = ((first['meta'] as Map<String, dynamic>?)?['last_page'] as num?)?.toInt() ?? 1;
-
-    final rest = <Map<String, dynamic>>[];
-    if (lastPage > 1) {
-      final pages = await Future.wait([
-        for (var p = 2; p <= lastPage && p <= _maxPages; p++) _client.get('/listings', query: {...base, 'page': p}),
-      ]);
-      rest.addAll(pages.cast<Map<String, dynamic>>());
-    }
+    final pages = (await Future.wait([
+      for (var p = 1; p <= _maxPages; p++) _client.get('/listings', query: {...base, 'page': p}),
+    ]))
+        .cast<Map<String, dynamic>>();
+    final first = pages.first;
+    final rest = pages.skip(1).toList();
 
     final pos = await DeviceLocation.lastKnown();
     return [
