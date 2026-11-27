@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 /// de monte apagados. Los nombres de los campos se conservan para no romper
 /// ninguna pantalla; lo que cambió son los valores.
 abstract final class AppColors {
+  static const text = Color(0xFF1E2420); // texto principal (en Lite = ink; la oficial lo usa claro)
   static const ink = Color(0xFF1E2420); // carbón con tinte verde (texto / superficies oscuras)
   static const forest = Color(0xFF3B5444); // primario: verde monte apagado
   static const leaf = Color(0xFF5E7A64);

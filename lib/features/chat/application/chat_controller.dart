@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
 import '../../listings/domain/listing.dart';
 import '../data/chat_repository.dart';
 import '../domain/chat.dart';
+import '../../../core/utils/poller.dart';
 
 class ChatState {
   const ChatState({this.conversations = const [], this.loading = false, this.error});
@@ -41,8 +40,8 @@ class ChatController extends Notifier<ChatState> {
     final user = ref.watch(authProvider);
     if (user == null) return const ChatState();
 
-    final timer = Timer.periodic(_inboxEvery, (_) => refresh());
-    ref.onDispose(timer.cancel);
+    final poller = Poller(_inboxEvery, refresh);
+    ref.onDispose(poller.cancel);
     Future.microtask(() => refresh(initial: true));
     return const ChatState(loading: true);
   }
@@ -159,7 +158,23 @@ class ChatController extends Notifier<ChatState> {
               m,
           if (!exists) sent,
         ]..sort(_byServerOrder);
-        return c.copyWith(messages: messages, lastText: '🏷️ Oferta', lastMine: true, lastAt: sent.at);
+        return c.copyWith(messages: messages, lastText: 'Oferta', lastMine: true, lastAt: sent.at);
+      });
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  /// Comparte una ubicación. No es optimista (hay que confirmar que llegó, porque
+  /// de eso depende la entrega). Devuelve el error para mostrar (null si salió bien).
+  Future<String?> sendLocation(String convId, double lat, double lng, {String? label}) async {
+    try {
+      final sent = await ref.read(chatRepositoryProvider).sendLocation(convId, lat: lat, lng: lng, label: label);
+      _update(convId, (c) {
+        final exists = c.messages.any((m) => m.id == sent.id);
+        final messages = [...c.messages, if (!exists) sent]..sort(_byServerOrder);
+        return c.copyWith(messages: messages, lastText: 'Ubicación compartida', lastMine: true, lastAt: sent.at);
       });
       return null;
     } catch (e) {

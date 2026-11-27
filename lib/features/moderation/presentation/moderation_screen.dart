@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../shared/widgets/category_glyphs.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/agro_widgets.dart';
@@ -12,6 +13,7 @@ import '../../auth/application/auth_controller.dart';
 import '../../verification/data/verification_repository.dart';
 import '../../../shared/widgets/ask_text_dialog.dart';
 import '../data/moderation_repository.dart';
+import 'disputes_tab.dart';
 
 
 /// Sección de moderación (solo cuentas con permiso de moderar; el backend lo exige igual).
@@ -22,7 +24,7 @@ class ModerationScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final canDocs = ref.watch(authProvider)?.canReviewDocuments ?? false;
     return DefaultTabController(
-      length: canDocs ? 3 : 2,
+      length: canDocs ? 4 : 3,
       child: Scaffold(
         body: SafeArea(
           child: Column(
@@ -33,19 +35,23 @@ class ModerationScreen extends ConsumerWidget {
                   children: [
                     CircleIconButton(icon: Icons.arrow_back_rounded, background: AppColors.cream, onTap: () => context.pop()),
                     const SizedBox(width: 12),
-                    const Text('Moderación', style: AppText.h1),
+                    Expanded(
+                      child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Moderación', style: AppText.h1)),
+                    ),
                   ],
                 ),
               ),
-              TabBar(tabs: [
+              TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
                 const Tab(text: 'Por revisar'),
                 const Tab(text: 'Reportes'),
+                const Tab(text: 'Disputas'),
                 if (canDocs) const Tab(text: 'Vendedores'),
               ]),
               Expanded(
                 child: TabBarView(children: [
                   const _QueueTab(),
                   const _ReportsTab(),
+                  const DisputesTab(),
                   if (canDocs) const _SellersTab(),
                 ]),
               ),
@@ -105,6 +111,8 @@ class _QueueTab extends ConsumerWidget {
                       '${formatMoney(it.price)} · ${it.seller}',
                       if (it.place.isNotEmpty) it.place,
                       if (it.openReports > 0) '🚩 ${it.openReports} reporte(s) abierto(s)',
+                      if (it.pendingDocuments > 0)
+                        '📄 ${it.pendingDocuments} documento(s): revísalos en la vista previa (se verifican al aprobar)',
                       'Toca para ver la vista previa',
                     ],
                     actions: [
@@ -177,12 +185,12 @@ class _ReportsTab extends ConsumerWidget {
                   final r = items[i];
                   return _Card(
                     onOpen: r.listingId == null || r.listingStatus != 'publicada' ? null : () => context.push('/listing/${r.listingId}'),
-                    leading: const Center(child: Text('🚩', style: TextStyle(fontSize: 26))),
+                    leading: const Center(child: CategoryGlyph(value: 'flag', size: 30, color: AppColors.danger)),
                     title: r.reasonLabel,
                     lines: [
                       r.isUserReport ? 'Usuario: ${r.userName ?? ''}' : '«${r.listingTitle}» · ${r.seller}',
                       if (r.listingStatus.isNotEmpty && r.listingStatus != 'publicada') 'Estado: ${r.listingStatus}',
-                      if (r.description != null && r.description!.isNotEmpty) '📝 ${r.description!}',
+                      if (r.description != null && r.description!.isNotEmpty) 'Nota: ${r.description!}',
                       'Reportó: ${r.reporter}',
                       if (r.account != null && (r.account!.warnings > 0 || r.account!.suspendedUntil != null))
                         'Historial: ${r.account!.warnings} advertencia(s)'
@@ -464,9 +472,18 @@ class _SellersTab extends ConsumerWidget {
                               tone: ButtonTone.light,
                               height: 44,
                               onTap: () async {
-                                final reason = await askText(context,
-                                    title: 'Motivo del rechazo', hint: 'Se le muestra al vendedor');
-                                if (reason == null || !context.mounted) return;
+                                final reason = await askReasonWithPresets(
+                                  context,
+                                  title: '¿Por qué se rechaza?',
+                                  presets: const [
+                                    'La identificación no se lee bien',
+                                    'La identificación está vencida',
+                                    'El comprobante no corresponde a la actividad',
+                                    'Los datos no coinciden con la cuenta',
+                                    'Falta un documento',
+                                  ],
+                                );
+                                if (reason == null || reason.isEmpty || !context.mounted) return;
                                 await _run(context, () => repo.reject(v.id, reason),
                                     () => ref.invalidate(pendingVerificationsProvider), 'Solicitud rechazada');
                               },

@@ -14,6 +14,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../shared/widgets/agro_widgets.dart';
+import '../../../shared/utils/document_picker.dart';
+import '../../../shared/widgets/category_glyphs.dart';
 import '../../../shared/widgets/motion.dart';
 import '../../../shared/widgets/product_art.dart';
 import '../../catalog/data/catalog_repository.dart';
@@ -129,15 +131,22 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             lng: draft.lng!,
           );
       if (!mounted) return;
-      await showDialog<void>(
+      // true = «Ver mi publicación». La navegación se hace aquí, después de cerrar el
+      // cuadro: si el cuadro abría el detalle y luego esta pantalla hacía pop, el pop
+      // cerraba el detalle recién abierto y se regresaba al inicio.
+      final preview = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => _PublishedDialog(listingId: published.id),
+        builder: (dialogContext) => const _PublishedDialog(),
       );
       if (!mounted) return;
       ref.read(listingDraftProvider.notifier).reset();
       ref.invalidate(myListingsProvider);
-      if (mounted) context.pop();
+      if (preview == true) {
+        context.pushReplacement('/listing/${published.id}');
+      } else {
+        context.pop();
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       showAgroSnack(context, e.message, emoji: '⚠️');
@@ -365,7 +374,7 @@ class _TypeStep extends ConsumerWidget {
           decoration: BoxDecoration(color: AppColors.sand, borderRadius: BorderRadius.circular(18)),
           child: const Row(
             children: [
-              Text('💡', style: TextStyle(fontSize: 18)),
+              CategoryGlyph(value: 'idea', size: 20, color: AppColors.honey),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -1079,7 +1088,7 @@ class _MediaStep extends ConsumerWidget {
                     Positioned.fill(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(20),
-                        child: Image.file(File(draft.photos[i]), fit: BoxFit.cover),
+                        child: Image.file(File(draft.photos[i]), fit: BoxFit.cover, cacheWidth: 480),
                       ),
                     ),
                     if (i == 0)
@@ -1110,29 +1119,45 @@ class _MediaStep extends ConsumerWidget {
         const SizedBox(height: 26),
         const Text('DOCUMENTACIÓN (OPCIONAL)', style: AppText.overline),
         const SizedBox(height: 10),
-        for (var i = 0; i < draft.documents; i++)
+        for (var i = 0; i < draft.documents.length; i++)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
             decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.line, width: 1.2)),
             child: Row(
               children: [
-                const Icon(Icons.description_outlined, color: AppColors.sky),
+                Icon(
+                  draft.documents[i].name.toLowerCase().endsWith('.pdf') ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
+                  color: AppColors.sky,
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: Text('Documento ${i + 1}.pdf', style: AppText.bodyStrong)),
+                Expanded(
+                  child: Text(draft.documents[i].name,
+                      style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
                 const StatusPill(label: 'Pendiente', color: AppColors.honey),
+                IconButton(
+                  tooltip: 'Quitar',
+                  icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.muted),
+                  onPressed: () => ctrl.removeDocument(i),
+                ),
               ],
             ),
           ),
         AgroButton(
-          label: 'Subir documento',
+          label: draft.documents.length >= 5 ? 'Máximo 5 documentos' : 'Subir documento',
           icon: Icons.upload_file_rounded,
           tone: ButtonTone.light,
-          onTap: () => ctrl.edit((d) => d.copyWith(documents: d.documents + 1)),
+          onTap: draft.documents.length >= 5
+              ? null
+              : () async {
+                  final doc = await pickListingDocument(context);
+                  if (doc != null) ctrl.addDocument(doc);
+                },
         ),
         const SizedBox(height: 8),
         Text(
-          'Todo documento queda "Pendiente" hasta que un verificador lo revise.',
+          'PDF o imagen, hasta 10 MB. Se suben al publicar y quedan "Pendiente" hasta que un verificador los revise.',
           style: AppText.muted.copyWith(fontSize: 11.5),
         ),
       ],
@@ -1411,6 +1436,7 @@ class _DraftPreviewCard extends ConsumerWidget {
                 : Image.file(
                     File(draft.photos.first),
                     fit: BoxFit.cover,
+                    cacheWidth: 1200,
                     errorBuilder: (context, error, stack) => art,
                   ),
           ),
@@ -1462,8 +1488,7 @@ class _DraftPreviewCard extends ConsumerWidget {
 }
 
 class _PublishedDialog extends StatefulWidget {
-  const _PublishedDialog({required this.listingId});
-  final String listingId;
+  const _PublishedDialog();
 
   @override
   State<_PublishedDialog> createState() => _PublishedDialogState();
@@ -1512,16 +1537,13 @@ class _PublishedDialogState extends State<_PublishedDialog> with SingleTickerPro
             AgroButton(
               label: 'Ver mi publicación',
               icon: Icons.visibility_rounded,
-              onTap: () {
-                Navigator.of(context).pop();
-                context.push('/listing/${widget.listingId}');
-              },
+              onTap: () => Navigator.of(context).pop(true),
             ),
             const SizedBox(height: 10),
             AgroButton(
               label: 'Listo',
               tone: ButtonTone.light,
-              onTap: () => Navigator.of(context).pop(),
+              onTap: () => Navigator.of(context).pop(false),
             ),
           ],
         ),

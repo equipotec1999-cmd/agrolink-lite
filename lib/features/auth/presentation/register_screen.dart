@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../shared/widgets/category_glyphs.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/agro_widgets.dart';
 import '../../../shared/widgets/motion.dart';
+import '../../legal/presentation/legal_screens.dart';
 import '../application/auth_controller.dart';
 import '../data/auth_repository.dart';
 
@@ -178,9 +180,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       const SizedBox(width: 12),
                       const Expanded(
-                        child: Text(
-                          'Acepto los términos de uso y el aviso de privacidad.',
-                          style: AppText.muted,
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          runSpacing: 2,
+                          children: [
+                            Text('Soy mayor de 18 años y acepto los ', style: AppText.muted),
+                            LegalLink(label: 'términos de uso', doc: 'terminos'),
+                            Text(' y el ', style: AppText.muted),
+                            LegalLink(label: 'aviso de privacidad', doc: 'privacidad'),
+                            Text('.', style: AppText.muted),
+                          ],
                         ),
                       ),
                     ],
@@ -224,7 +233,7 @@ class _IntentCard extends StatelessWidget {
               scale: selected ? 1.15 : 1,
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutBack,
-              child: Text(emoji, style: const TextStyle(fontSize: 28)),
+              child: CategoryGlyph(value: emoji, size: 30, color: selected ? AppColors.lime : AppColors.text),
             ),
             const SizedBox(height: 8),
             Text(label, style: AppText.label.copyWith(color: selected ? AppColors.lime : AppColors.ink)),

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +13,9 @@ import '../../moderation/data/moderation_repository.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../application/chat_controller.dart';
 import '../domain/chat.dart';
+import 'location_sheet.dart';
 import 'offer_sheet.dart';
+import '../../../core/utils/poller.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -48,7 +48,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   final _input = TextEditingController();
   late final ChatController _chat = ref.read(chatProvider.notifier);
-  Timer? _poll;
+  Poller? _poll;
   bool _firstLoadFailed = false;
 
   @override
@@ -58,7 +58,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     Future.microtask(_firstLoad);
     // Polling: pide solo los mensajes nuevos (after_id) y, de paso, el servidor
     // marca como leídos los de la otra persona.
-    _poll = Timer.periodic(_pollEvery, (_) => _chat.loadMessages(widget.conversationId));
+    _poll = Poller(_pollEvery, () => _chat.loadMessages(widget.conversationId));
   }
 
   Future<void> _firstLoad() async {
@@ -117,7 +117,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       )
                     : const Center(child: CircularProgressIndicator()))
                 : messages.isEmpty
-                    ? const Center(child: Text('Escribe el primer mensaje 👋', style: AppText.muted))
+                    ? const Center(child: Text('Escribe el primer mensaje', style: AppText.muted))
                     : ListView.builder(
                         reverse: true,
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -140,6 +140,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             controller: _input,
             onSend: _send,
             onOffer: () => showOfferSheet(context, c),
+            onLocation: () => showLocationSheet(context, c),
           ),
         ],
       ),
@@ -246,7 +247,9 @@ class _MessageItem extends StatelessWidget {
 
     final bubble = m.offer != null
         ? _OfferBubble(conversation: conversation, message: m)
-        : Opacity(
+        : m.location != null
+            ? LocationBubble(message: m)
+            : Opacity(
       opacity: m.pending ? 0.6 : 1,
       child: Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74),
@@ -411,11 +414,12 @@ class _OfferBubbleState extends ConsumerState<_OfferBubble> {
 }
 
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.onSend, required this.onOffer});
+  const _Composer({required this.controller, required this.onSend, required this.onOffer, required this.onLocation});
 
   final TextEditingController controller;
   final VoidCallback onSend;
   final VoidCallback onOffer;
+  final VoidCallback onLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -438,10 +442,18 @@ class _Composer extends StatelessWidget {
                     children: [
                       Icon(Icons.local_offer_rounded, color: AppColors.ink, size: 18),
                       SizedBox(width: 6),
-                      Text('Oferta', style: AppText.label),
+                      Text('Oferta', style: TextStyle(fontFamily: AppText.body, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              CircleIconButton(
+                icon: Icons.place_outlined,
+                background: AppColors.cream,
+                color: AppColors.lime,
+                size: 50,
+                onTap: onLocation,
               ),
               const SizedBox(width: 8),
               Expanded(

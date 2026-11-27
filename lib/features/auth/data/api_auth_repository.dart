@@ -31,6 +31,14 @@ class ApiAuthRepository implements AuthRepository {
     if (json['requires_two_factor'] == true) {
       throw TwoFactorRequired(json['challenge_token'] as String);
     }
+    // La cuenta aún no confirma su correo: el servidor ya mandó un código nuevo.
+    if (json['requires_verification'] == true) {
+      final v = (json['verification'] as Map<String, dynamic>?) ?? const {};
+      throw ContactVerificationRequired(
+        channel: 'email',
+        destination: v['destination'] as String? ?? email.trim().toLowerCase(),
+      );
+    }
     await _tokenStorage.save(json['token'] as String);
     return _userFromJson(json['user'] as Map<String, dynamic>);
   }
@@ -62,6 +70,7 @@ class ApiAuthRepository implements AuthRepository {
         if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
         'password': password,
         'password_confirmation': password,
+        'accept_terms': true,
       },
     );
     // Confirmación apagada: el servidor ya entrega el token y la cuenta entra directo.
@@ -157,6 +166,8 @@ class ApiAuthRepository implements AuthRepository {
       state: profile['state'] as String?,
       municipality: profile['municipality'] as String?,
       avatarUrl: profile['avatar_url'] as String?,
+      mustAcceptTerms: json['must_accept_terms'] == true,
+      termsCurrentVersion: json['terms_current_version'] as String?,
     );
   }
 }

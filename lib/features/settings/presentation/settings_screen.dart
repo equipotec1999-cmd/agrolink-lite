@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/push/push_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -9,6 +10,7 @@ import '../../../core/theme/app_text.dart';
 import '../../../shared/widgets/agro_widgets.dart';
 import '../../../shared/widgets/motion.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../legal/presentation/legal_screens.dart';
 import '../data/account_repository.dart';
 
 /// Configuración: datos de la cuenta, contraseña, avisos del teléfono y cierre de sesión.
@@ -50,6 +52,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// Diagnóstico de Brevo (Render gratis no tiene consola): manda un correo a mi cuenta.
+  Future<void> _mailTest() async {
+    showAgroSnack(context, 'Enviando correo de prueba…', emoji: '✉️');
+    String title;
+    String body;
+    try {
+      final r = await ref.read(apiClientProvider).post('/moderation/mail-test') as Map<String, dynamic>;
+      final sent = r['sent'] == true;
+      title = sent ? 'Correo enviado' : 'No se pudo enviar';
+      body = sent
+          ? 'Revisa ${r['to']} (también Spam). Remitente: ${r['from'] ?? '—'}.'
+          : 'Error: ${r['error'] ?? 'desconocido'}\n\nRemitente configurado: ${r['from'] ?? 'ninguno'}';
+    } on ApiException catch (e) {
+      title = 'No se pudo probar';
+      body = e.message;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(child: SelectableText(body)),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cerrar'))],
+      ),
+    );
+  }
+
   Future<void> _editProfile() async {
     final user = ref.read(authProvider);
     final saved = await showModalBottomSheet<bool>(
@@ -88,7 +117,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 CircleIconButton(icon: Icons.arrow_back_rounded, background: AppColors.cream, onTap: () => context.pop()),
                 const SizedBox(width: 12),
-                const Text('Configuración', style: AppText.h1),
+                Expanded(
+                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Configuración', style: AppText.h1)),
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -116,6 +147,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onTap: _notificationsOn == true ? null : _enableNotifications,
             ),
             _Tile(icon: Icons.notifications_none_rounded, label: 'Ver mis notificaciones', onTap: () => context.push('/notifications')),
+            const SizedBox(height: 18),
+            if (user?.canModerate ?? false) ...[
+              const Text('Moderación', style: AppText.h3),
+              const SizedBox(height: 10),
+              _Tile(
+                icon: Icons.mark_email_read_outlined,
+                label: 'Probar envío de correo',
+                detail: 'Te manda un correo de prueba y, si falla, dice por qué',
+                onTap: _mailTest,
+              ),
+              const SizedBox(height: 18),
+            ],
+            const Text('Privacidad y legal', style: AppText.h3),
+            const SizedBox(height: 10),
+            _Tile(icon: Icons.privacy_tip_outlined, label: 'Aviso de privacidad', onTap: () => context.push('/legal/privacidad')),
+            _Tile(icon: Icons.description_outlined, label: 'Términos y condiciones', onTap: () => context.push('/legal/terminos')),
+            _Tile(
+              icon: Icons.delete_outline_rounded,
+              label: 'Eliminar mi cuenta',
+              detail: 'Borra tus datos de contacto y oculta tus publicaciones',
+              danger: true,
+              onTap: () => showDeleteAccountSheet(context),
+            ),
             const SizedBox(height: 18),
             const Text('Acerca de', style: AppText.h3),
             const SizedBox(height: 10),
