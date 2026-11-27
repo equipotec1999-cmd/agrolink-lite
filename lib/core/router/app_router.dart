@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/admin/presentation/compliance_rules_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
+import '../../features/reviews/presentation/seller_profile_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/verify_contact_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
@@ -20,6 +21,7 @@ import '../../features/my_listings/data/my_listings_repository.dart';
 import '../../features/my_listings/presentation/edit_listing_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/operations/domain/operation.dart';
+import '../../features/operations/presentation/operation_detail_screen.dart';
 import '../../features/operations/presentation/operations_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
@@ -126,6 +128,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/moderation', builder: (context, state) => const ModerationScreen()),
       GoRoute(path: '/moderation/reports/:id/thread', builder: (context, state) => ReportThreadScreen(reportId: state.pathParameters['id']!)),
       GoRoute(path: '/purchases', builder: (context, state) => const OperationsScreen(role: OperationRole.buyer)),
+      GoRoute(path: '/sellers/:id', builder: (context, state) => SellerProfileScreen(sellerId: state.pathParameters['id']!)),
+      GoRoute(path: '/operations/:id', builder: (context, state) => OperationDetailScreen(operationId: state.pathParameters['id']!)),
       GoRoute(path: '/sales', builder: (context, state) => const OperationsScreen(role: OperationRole.seller)),
       GoRoute(path: '/favorites', builder: (context, state) => const FavoritesScreen()),
       GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
