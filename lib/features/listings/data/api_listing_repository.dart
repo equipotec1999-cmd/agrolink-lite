@@ -45,6 +45,26 @@ class ApiListingRepository implements ListingRepository {
   Future<List<Listing>> feed() => _fetchListings();
 
   @override
+  Future<List<Listing>> bySeller(String sellerId) => _fetchListings(query: {'seller_id': sellerId});
+
+  @override
+  Future<List<Listing>> recommended(String listingId) async {
+    // Lite: 6 recomendados (la oficial pide 12): menos fotos que bajar.
+    final response = await _client.get('/listings/$listingId/recommended', query: {'limit': 6}) as Map<String, dynamic>;
+    final pos = await DeviceLocation.lastKnown();
+    final out = <Listing>[];
+    for (final raw in response['data'] as List<dynamic>) {
+      // Un tipo de producto nuevo que el catálogo cargado aún no conoce no debe tumbar la sección.
+      try {
+        out.add(_fromJson(raw as Map<String, dynamic>, pos));
+      } on StateError {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  @override
   Future<Listing?> byId(String id) async {
     try {
       final response = await _client.get('/listings/$id') as Map<String, dynamic>;
