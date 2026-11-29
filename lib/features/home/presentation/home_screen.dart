@@ -10,6 +10,7 @@ import '../../../core/theme/app_text.dart';
 import '../../../shared/widgets/agro_widgets.dart';
 import '../../../shared/widgets/agrolink_logo.dart';
 import '../../../shared/widgets/category_glyphs.dart';
+import '../../../shared/widgets/location_coach.dart';
 import '../../../shared/widgets/motion.dart';
 import '../../notifications/application/notifications_controller.dart';
 import '../../../shared/widgets/product_art.dart';
@@ -243,8 +244,14 @@ class _Header extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              // Ubicación real del teléfono; si falta permiso, tocar la pide.
-              GestureDetector(
+              // Ubicación real del teléfono; si falta permiso, tocar la pide. Mientras no esté
+              // activa, al abrir la app se señala con un globo para que el usuario la active.
+              LocationCoach(
+                show: place.status == PlaceStatus.noPermission ||
+                    place.status == PlaceStatus.blocked ||
+                    place.status == PlaceStatus.serviceOff,
+                onActivate: () => ref.read(currentPlaceProvider.notifier).request(),
+                child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: place.status == PlaceStatus.ready || place.status == PlaceStatus.loading
                     ? null
@@ -269,6 +276,7 @@ class _Header extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
               ),
             ],
           ),
